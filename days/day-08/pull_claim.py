@@ -59,6 +59,7 @@ def main():
     print(f"ClaimDesk ({secs:.1f} s)")
     print(f"  Type and amount:   {claim['claim_type']}, {rupees(claim['amount_claimed_inr'])} claimed")
     print(f"  Incident date:     {claim['incident_date']}")
+    print(f"  Received:          {claim['received_on']}")
     print(f"  Status:            {claim['status']}")
 
     # 2. CustomerHub (customer records): who the customer is
@@ -86,12 +87,30 @@ def main():
         rows = [r for r in csv.DictReader(f) if r["policy_no"] == claim["policy_no"]]
     print(f"Finance (file {newest.name})")
     for r in rows:
-        rs_amount = int(r['amount'])
-        if rs_amount >= int(policy.findtext('SUM_INSURED')):
-            rs_amount = float(r['amount']) / 100
-        print(f"  Premium paid:      {rupees(rs_amount)} on {r['paid_on']} (receipt {r['receipt_no']})")
+        premium = int(r['amount']) // 100
+        print(f"  Premium paid:      {rupees(premium)} on {r['paid_on']} (receipt {r['receipt_no']})")
+        if premium > int(policy.findtext('SUM_INSURED')):
+            print("  CHECK THIS:        the premium is bigger than the sum insured. Wrong unit?")
+        if not rows:
+            print("  Premium paid:      no row for this policy in the file")
+
+    # 5. Policy check: can Sunita go ahead with this claim?
+    problems = []
+
+    if claim["status"] != "Ready for assessment":
+        problems.append("the claim is not ready: " + claim["status"])
+
+    if policy.findtext("STATUS") != "ACTIVE":
+        problems.append("the policy is not active")
+
     if not rows:
-        print("  Premium paid:      no row for this policy in the file")
+        problems.append("this year's premium has not been paid")
+
+    if problems:
+        print("Policy check:        STOP, " + "; ".join(problems))
+    else:
+        print("Policy check:        OK, the claim can go to assessment")
+
     print()
 
 
